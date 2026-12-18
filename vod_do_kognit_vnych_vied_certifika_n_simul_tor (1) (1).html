@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Úvod do kognitívnych vied – Certifikačný Simulátor</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        cisco: {
+                            navy: '#0b2239',
+                            cyan: '#00bceb',
+                            cyanDark: '#0096bc',
+                            bg: '#f4f6f9',
+                            border: '#d9e1e8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Vlastné jemné prechody a scrollbar pre navigátor */
+        .option-card {
+            transition: all 0.15s ease-in-out;
+        }
+        .option-card:hover:not(.disabled) {
+            border-color: #00bceb;
+            background-color: #f0fbfe;
+        }
+        .nav-grid-btn {
+            transition: transform 0.1s ease, background-color 0.15s ease;
+        }
+        .nav-grid-btn:hover {
+            transform: translateY(-1px);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-[#f4f6f9] text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Horná lišta v štýle Cisco NetAcad / Pearson VUE -->
+    <header class="bg-[#0b2239] text-white shadow-md sticky top-0 z-30 border-b-4 border-[#00bceb]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="bg-[#00bceb] text-[#0b2239] font-bold px-2.5 py-1 rounded text-xs tracking-wider uppercase">
+                    Exam Sim
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">
+                        Úvod do kognitívnych vied
+                    </h1>
+                    <p class="text-[11px] text-slate-300 hidden sm:block">
+                        Certifikačný Simulátor • Cisco NetAcad Style
+                    </p>
+                </div>
+                <!-- Odznak pre režim Fix Your Mistakes -->
+                <span id="fix-mode-badge" class="hidden bg-amber-400 text-[#0b2239] font-bold px-2.5 py-1 rounded text-xs tracking-wide shadow-sm">
+                    Režim: Fix Your Mistakes (Kolo 1)
+                </span>
+            </div>
+
+            <!-- Štatistiky a ovládanie v hlavičke -->
+            <div class="flex items-center space-x-3 sm:space-x-5 text-xs sm:text-sm">
+                <div class="flex items-center space-x-1.5 bg-white/10 px-3 py-1.5 rounded-lg">
+                    <span class="text-slate-300">Skóre:</span>
+                    <span id="header-score" class="font-bold text-[#00bceb]">0 / 33</span>
+                </div>
+                <label class="flex items-center space-x-2 cursor-pointer select-none bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-lg transition">
+                    <input type="checkbox" id="shuffle-toggle" class="w-4 h-4 accent-[#00bceb] rounded cursor-pointer">
+                    <span class="text-slate-200 font-medium">Zamiešať otázky</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="w-full bg-slate-800 h-1.5">
+            <div id="progress-bar" class="bg-[#00bceb] h-1.5 transition-all duration-300" style="width: 3%;"></div>
+        </div>
+    </header>
+
+    <!-- Hlavný obsah -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Zobrazenie testu -->
+        <div id="quiz-layout" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Ľavý / Hlavný stĺpec: Karta otázky -->
+            <section class="lg:col-span-8 xl:col-span-9">
+                <div class="bg-white rounded-xl shadow-sm border border-[#d9e1e8] overflow-hidden">
+                    
+                    <!-- Hlavička karty otázky -->
+                    <div class="bg-slate-50 border-b border-[#d9e1e8] px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center space-x-3">
+                            <span id="question-counter" class="text-sm font-bold text-[#0b2239]">Otázka 1 z 33</span>
+                            <span id="question-type-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                                Jedna správna odpoveď
+                            </span>
+                        </div>
+                        <span id="question-status-pill" class="text-xs font-medium text-slate-500">
+                            Nezodpovedané
+                        </span>
+                    </div>
+
+                    <!-- Telo otázky -->
+                    <div class="p-5 sm:p-8">
+                        <h2 id="question-text" class="text-lg sm:text-xl font-semibold text-slate-900 leading-relaxed mb-2">
+                            <!-- Text otázky -->
+                        </h2>
+                        <p id="question-hint" class="text-sm font-medium text-[#0096bc] mb-6 hidden">
+                            <!-- Napr. (Vyberte 2 správne odpovede) -->
+                        </p>
+
+                        <!-- Kontajner pre možnosti (Single / Multiple) alebo Textarea (Open) -->
+                        <div id="interaction-area" class="space-y-3 mt-4">
+                            <!-- Dynamicky generované -->
+                        </div>
+
+                        <!-- Validačné upozornenie (bez alert()) -->
+                        <div id="validation-msg" class="hidden mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-center space-x-2">
+                            <svg class="w-5 h-5 flex-shrink-0 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                            <span id="validation-text"></span>
+                        </div>
+
+                        <!-- Box s vyhodnotením a vysvetlením -->
+                        <div id="feedback-box" class="hidden mt-6 rounded-xl border p-5 animate-fade-in">
+                            <div class="flex items-start space-x-3">
+                                <div id="feedback-icon" class="mt-0.5 flex-shrink-0"></div>
+                                <div class="flex-1">
+                                    <h3 id="feedback-title" class="font-bold text-base mb-1"></h3>
+                                    
+                                    <!-- Vzorová odpoveď pre otvorené otázky -->
+                                    <div id="open-sample-container" class="hidden mb-3 mt-2 p-3 bg-white/80 rounded-lg border border-slate-200">
+                                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Vzorová správna odpoveď:</p>
+                                        <p id="open-sample-text" class="text-sm font-medium text-slate-800"></p>
+                                    </div>
+
+                                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mt-2 mb-0.5">Krátka teória / Vysvetlenie:</p>
+                                    <p id="feedback-explanation" class="text-sm text-slate-700 leading-relaxed"></p>
+
+                                    <!-- Tlačidlá sebahodnotenia pre otvorené otázky -->
+                                    <div id="self-eval-actions" class="hidden mt-4 pt-4 border-t border-slate-200/80 flex flex-wrap gap-3">
+                                        <span class="w-full text-xs font-semibold text-slate-600">Ako hodnotíte svoju odpoveď?</span>
+                                        <button type="button" onclick="evaluateOpenQuestion(true)" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition flex items-center space-x-2">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                            <span>Odpovedal som správne</span>
+                                        </button>
+                                        <button type="button" onclick="evaluateOpenQuestion(false)" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition flex items-center space-x-2">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                            <span>Potrebujem si zopakovať</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Spodná akčná lišta -->
+                    <div class="bg-slate-50 border-t border-[#d9e1e8] px-5 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
+                        <button type="button" id="btn-prev" onclick="navigateQuestion(-1)" class="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-medium text-sm transition disabled:opacity-40 disabled:cursor-not-allowed">
+                            ← Predchádzajúca
+                        </button>
+
+                        <div class="flex items-center space-x-3 ml-auto">
+                            <button type="button" id="btn-check" onclick="checkCurrentAnswer()" class="px-6 py-2.5 rounded-lg bg-[#0b2239] hover:bg-[#133557] text-white font-semibold text-sm shadow-sm transition focus:ring-2 focus:ring-[#00bceb] focus:outline-none">
+                                OK / Skontrolovať
+                            </button>
+                            <button type="button" id="btn-next" onclick="handleNextClick()" class="hidden px-6 py-2.5 rounded-lg bg-[#00bceb] hover:bg-[#0096bc] text-[#0b2239] font-bold text-sm shadow-sm transition">
+                                Ďalšia otázka →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Pravý stĺpec: Navigátor otázok -->
+            <aside class="lg:col-span-4 xl:col-span-3">
+                <div class="bg-white rounded-xl shadow-sm border border-[#d9e1e8] p-5 sticky top-24">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-bold text-[#0b2239] uppercase tracking-wider">Navigátor otázok</h3>
+                        <span id="nav-progress-text" class="text-xs font-semibold text-slate-500">0/33</span>
+                    </div>
+
+                    <!-- Mriežka štvorčekov -->
+                    <div id="question-navigator" class="grid grid-cols-6 sm:grid-cols-11 lg:grid-cols-6 gap-2 mb-5">
+                        <!-- Generované JS -->
+                    </div>
+
+                    <!-- Legenda -->
+                    <div class="border-t border-slate-100 pt-4 space-y-2 text-xs text-slate-600">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block"></span>
+                            <span>Správna odpoveď</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="w-3.5 h-3.5 rounded bg-rose-500 inline-block"></span>
+                            <span>Nesprávna / Na zopakovanie</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="w-3.5 h-3.5 rounded border-2 border-[#00bceb] bg-[#e6f8fd] inline-block"></span>
+                            <span>Aktuálna otázka</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="w-3.5 h-3.5 rounded bg-slate-100 border border-slate-300 inline-block"></span>
+                            <span>Nezodpovedané</span>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="showResults()" class="mt-5 w-full py-2.5 rounded-lg border border-[#0b2239] text-[#0b2239] hover:bg-[#0b2239] hover:text-white text-xs font-bold uppercase tracking-wider transition">
+                        Ukončiť a zobraziť výsledky
+                    </button>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Záverečná obrazovka s výsledkami -->
+        <div id="results-screen" class="hidden max-w-4xl mx-auto animate-fade-in">
+            <div class="bg-white rounded-xl shadow-sm border border-[#d9e1e8] overflow-hidden">
+                <div class="bg-[#0b2239] text-white px-6 py-8 text-center border-b-4 border-[#00bceb]">
+                    <p class="text-[#00bceb] text-xs font-bold uppercase tracking-widest mb-2">Výsledok certifikačného simulátora</p>
+                    <h2 class="text-2xl sm:text-3xl font-bold mb-2">Úvod do kognitívnych vied</h2>
+                    <p id="results-verdict" class="text-slate-300 text-sm sm:text-base"></p>
+                </div>
+
+                <div class="p-6 sm:p-8">
+                    <!-- Kľúčové metriky -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-8">
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 text-center">
+                            <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Celkové skóre</p>
+                            <p id="res-score" class="text-2xl sm:text-3xl font-bold text-[#0b2239]">0 / 33</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 text-center">
+                            <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Úspešnosť</p>
+                            <p id="res-percent" class="text-2xl sm:text-3xl font-bold text-[#00bceb]">0%</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 text-center">
+                            <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Stav</p>
+                            <p id="res-status" class="text-lg sm:text-xl font-bold text-slate-800 mt-1">—</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 text-center col-span-2 sm:col-span-1 flex flex-col justify-center">
+                            <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Rozpis odpovedí</p>
+                            <div class="flex flex-wrap justify-center gap-1.5 text-xs font-bold">
+                                <span id="res-correct-count" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800" title="Správne odpovede">0</span>
+                                <span id="res-incorrect-count" class="px-2 py-0.5 rounded bg-rose-100 text-rose-800" title="Nesprávne odpovede">0</span>
+                                <span id="res-ungraded-count" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800" title="Otvorené bez vyhodnotenia">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dobrovoľné akčné tlačidlá -->
+                    <div id="perfect-banner" class="hidden mb-6 p-5 rounded-xl bg-emerald-50 border-2 border-emerald-300 text-center">
+                        <h3 class="font-bold text-emerald-900 text-lg">🎉 Gratulujeme! Všetky otázky máš bez chyby!</h3>
+                        <p class="text-sm text-emerald-800 mt-1">Dosiahol si 100 % úspešnosť. Môžeš si test spustiť znova od začiatku.</p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 mb-8">
+                        <button type="button" id="btn-fix-mistakes" onclick="startFixMistakes()" class="hidden px-6 py-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-[#0b2239] font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                            Opraviť chyby (Fix Your Mistakes) – 0 otázok
+                        </button>
+                        <button type="button" onclick="restartQuiz(false)" class="px-6 py-3 rounded-lg bg-[#0b2239] hover:bg-[#133557] text-white font-bold text-sm shadow-sm transition">
+                            Začať celý test odznova
+                        </button>
+                        <button type="button" onclick="restartQuiz(true)" class="px-6 py-3 rounded-lg bg-[#00bceb] hover:bg-[#0096bc] text-[#0b2239] font-bold text-sm shadow-sm transition">
+                            Zamiešať a spustiť celý test
+                        </button>
+                        <button type="button" onclick="returnToQuiz()" class="px-6 py-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">
+                            Späť k prehliadaniu otázok
+                        </button>
+                    </div>
+
+                    <!-- Prehľad otázok -->
+                    <div>
+                        <h3 class="text-base font-bold text-[#0b2239] mb-4 border-b border-slate-200 pb-2">Prehľad všetkých odpovedí</h3>
+                        <div id="results-summary-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-2">
+                            <!-- Dynamicky generované -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Pätička -->
+    <footer class="mt-auto py-4 text-center text-xs text-slate-500 border-t border-slate-200 bg-white">
+        Úvod do kognitívnych vied – Certifikačný Simulátor • Interaktívna príprava na skúšku
+    </footer>
+
+    <script>
+        // Zoznam presne 33 overených otázok
+        const originalQuestions = [
+            {
+                id: 1,
+                type: 'single',
+                text: 'Aký bol pôvodný účel tzv. Turingovho testu?',
+                options: [
+                    { key: 'a', text: 'dešifrovanie kódovaných správ' },
+                    { key: 'b', text: 'zabezpečiť súhru mentálnych procesov rôznych častí mozgu' },
+                    { key: 'c', text: 'zistiť prítomnosť/neprítomnosť inteligencie v stroji' }
+                ],
+                correct: ['c'],
+                explanation: 'Alan Turing navrhol tento test v roku 1950 ako praktický spôsob, ako zistiť, či stroj dokáže prejavovať inteligentné správanie nerozoznateľné od človeka v textovej konverzácii.'
+            },
+            {
+                id: 2,
+                type: 'open',
+                text: 'Aké vedné disciplíny sa podieľali na vzniku kognitívnych vied? Napíšte aspoň 3.',
+                sampleAnswer: 'Filozofia, psychológia, neuroveda, antropológia, lingvistika, informatika (umelá inteligencia).',
+                explanation: 'Kognitívna veda je interdisciplinárny odbor, ktorý vznikol v 50. rokoch 20. storočia spojením týchto šiestich hlavných disciplín s cieľom komplexne skúmať ľudskú myseľ.'
+            },
+            {
+                id: 3,
+                type: 'multiple',
+                requiredCount: 2,
+                text: 'V temennom laloku:',
+                options: [
+                    { key: 'a', text: 'sa nachádza súčasť ľudského mozgu, ktorá sa podieľa na niekoľkých jeho funkciách – emócie, čuch, ukladanie informácií do dlhodobej pamäti' },
+                    { key: 'b', text: 'sa spracúvajú hmatové informácie z tela' },
+                    { key: 'c', text: 'sú integrované rozličné typy senzitívnych informácií týkajúcich sa priestorového vnímania a orientácie' },
+                    { key: 'd', text: 'je presne opísaný formálny postup na dosiahnutie riešenia (najčastejšie v súvislosti s výpočtom)' }
+                ],
+                correct: ['b', 'c'],
+                explanation: 'Temenný (parietálny) lalok je primárne zodpovedný za spracovanie somatosenzorických informácií (hmat, bolesť, teplota) a za priestorovú orientáciu a vnímanie polohy tela.'
+            },
+            {
+                id: 4,
+                type: 'multiple',
+                requiredCount: 2,
+                text: 'Pierre Paul Broca a Carl Wernicke sú známi tým, že:',
+                options: [
+                    { key: 'a', text: 'na základe poškodení určitých častí ľavej hemisféry zistili súvis s jazykovými funkciami' },
+                    { key: 'b', text: 'označili inteligenciu za vnútorne členitú a zároveň globálnu schopnosť účelne konať, rozumne myslieť a efektívne sa vyrovnávať so svojím okolím' },
+                    { key: 'c', text: 'zaviedli ako prví pojem Kognitívne vedy' },
+                    { key: 'd', text: 'vyšetrovali pacientov s poruchami reči po mŕtvici' }
+                ],
+                correct: ['a', 'd'],
+                explanation: 'Broca a Wernicke študovali pacientov s poruchami reči (afáziami) po poškodení mozgu. Objavili špecializované jazykové centrá v ľavej hemisfére (Brocovu oblasť pre produkciu reči a Wernickeho pre porozumenie).'
+            },
+            {
+                id: 5,
+                type: 'single',
+                text: 'Kognícia je:',
+                options: [
+                    { key: 'a', text: 'súhrn všetkých mentálnych štruktúr a procesov ľudského vedenia a poznávania (od vnímania a správania až po reč a myslenie)' },
+                    { key: 'b', text: 'mentálny stav niektorých zložitejších strojov a inteligentných zariadení' },
+                    { key: 'c', text: 'súhrn pamäťových schopností človeka a priestorovej orientácie' }
+                ],
+                correct: ['a'],
+                explanation: 'Kognícia zahŕňa všetky poznávacie procesy – od senzorického vnímania, pozornosti a pamäte až po učenie, jazyk, rozhodovanie a abstraktné myslenie.'
+            },
+            {
+                id: 6,
+                type: 'open',
+                text: 'Aké funkcie realizujú predné čelné laloky ľudského mozgu?',
+                sampleAnswer: 'Riadenie a plánovanie, rozhodovanie, kontrola impulzov a správania, tvorivosť, riešenie problémov, pracovná pamäť.',
+                explanation: 'Prefrontálny kortex (predné čelné laloky) je centrom tzv. exekutívnych funkcií. Umožňuje nám dlhodobo plánovať, potláčať nevhodné impulzy a cielene riadiť vlastné správanie.'
+            },
+            {
+                id: 7,
+                type: 'multiple',
+                requiredCount: 2,
+                text: 'Neuroprenášače informácie medzi bunkami sú:',
+                options: [
+                    { key: 'a', text: 'neurotransmitery' },
+                    { key: 'b', text: 'dopamín, histamín, noradrenalín' },
+                    { key: 'c', text: 'látky pohybujúce sa cez sietnicu, prenášajú vnem do centra zraku v mozgu' },
+                    { key: 'd', text: 'asociačné prenosy medzi mozgovou kôrou a podmozgovými štruktúrami' }
+                ],
+                correct: ['a', 'b'],
+                explanation: 'Neurotransmitery (neuroprenášače) sú chemické látky, ktoré prenášajú signál cez synaptickú štrbinu medzi neurónmi. Patria sem napríklad dopamín, sérotonín, histamín či noradrenalín.'
+            },
+            {
+                id: 8,
+                type: 'open',
+                text: 'V čom spočíva hlavný význam Turingovho testu?',
+                sampleAnswer: 'Overuje, či sa stroj dokáže v rozhovore správať natoľko inteligentne, že ho človek nedokáže odlíšiť od iného človeka.',
+                explanation: 'Namiesto filozofickej otázky „či stroje dokážu myslieť“ navrhol Turing merateľné kritérium inteligencie založené na napodobňovaní ľudskej komunikácie.'
+            },
+            {
+                id: 9,
+                type: 'multiple',
+                requiredCount: 2,
+                text: 'Bazálne gangliá:',
+                options: [
+                    { key: 'a', text: 'sa zúčastňujú najmä na riadení pohybov ovládaných vôľou' },
+                    { key: 'b', text: 'zodpovedajú za zložité duševné funkcie ako rozhodovanie a uvažovanie' },
+                    { key: 'c', text: 'sú zhluky nervových buniek' }
+                ],
+                correct: ['a', 'c'],
+                explanation: 'Bazálne gangliá sú párové zhluky sivej hmoty (nervových buniek) uložené hlboko v mozgu. Zohrávajú kľúčovú úlohu pri plynulom riadení a koordinácii vôľových pohybov.'
+            },
+            {
+                id: 10,
+                type: 'open',
+                text: 'Opíšte základný rozdiel v úlohách ľavej a pravej hemisféry:',
+                sampleAnswer: 'Ľavá hemisféra – jazyk, reč, analytické a logické myslenie, matematika. Pravá hemisféra – priestorové vnímanie, tvorivosť, emócie, hudba, intuícia.',
+                explanation: 'Ide o funkčnú lateralizáciu mozgu. Hoci obe hemisféry neustále spolupracujú, ľavá býva dominantná pre jazyk a logickú analýzu, zatiaľ čo pravá dominuje v celostnom, priestorovom a umeleckom vnímaní.'
+            },
+            {
+                id: 11,
+                type: 'single',
+                text: 'Čo zabezpečujú neurotransmitery pri synaptickom prenose?',
+                options: [
+                    { key: 'a', text: 'chemický prenos informácie' },
+                    { key: 'b', text: 'elektrickú depolarizáciu' },
+                    { key: 'c', text: 'prenos informácií medzi pravou a ľavou mozgovou hemisférou' }
+                ],
+                correct: ['a'],
+                explanation: 'Keď elektrický impulz dorazí na koniec axónu, uvoľnia sa neurotransmitery, ktoré cez synaptickú štrbinu chemicky odovzdajú signál ďalšiemu neurónu.'
+            },
+            {
+                id: 12,
+                type: 'single',
+                text: 'Rozhodovanie je:',
+                options: [
+                    { key: 'a', text: 'intelektuálny proces, ktorý je spracovávaný v podkôrových častiach mozgu a výsledkom je najracionálnejšie rozhodnutie' },
+                    { key: 'b', text: 'mentálny stav niektorých inteligentných strojov' },
+                    { key: 'c', text: 'intelektovo-vôľový proces, v ktorom ide o kritické vyberanie optimálnych variantov a ktorý vrcholí rozhodnutím' }
+                ],
+                correct: ['c'],
+                explanation: 'Rozhodovanie spája rozumové (intelektové) zvažovanie možností s vôľovým aktom, ktorým si človek vyberie jednu z alternatív.'
+            },
+            {
+                id: 13,
+                type: 'multiple',
+                requiredCount: 2,
+                text: 'Úloha limbického systému je pri:',
+                options: [
+                    { key: 'a', text: 'prežívaní emócií, odmeňovaní a motivovaní' },
+                    { key: 'b', text: 'ukladaní spomienok' },
+                    { key: 'c', text: 'plánovaní, rozhodovaní, matematicko-vôľovom uvažovaní' },
+                    { key: 'd', text: 'zrakovom a sluchovom prenose impulzov' }
+                ],
+                correct: ['a', 'b'],
+                explanation: 'Limbický systém (zahŕňajúci amygdalu a hipokampus) je evolučne staršia časť mozgu zodpovedná predovšetkým za emócie, motiváciu a ukladanie informácií do dlhodobej pamäte.'
+            },
+            {
+                id: 14,
+                type: 'single',
+                text: 'Periférnu nervovú sústavu tvoria:',
+                options: [
+                    { key: 'a', text: 'nervy šíriace signály do rozličných častí organizmu a z nich do mozgu' },
+                    { key: 'b', text: 'mozog a miecha' },
+                    { key: 'c', text: 'pravá a ľavá hemisféra' }
+                ],
+                correct: ['a'],
+                explanation: 'Mozog a miecha tvoria centrálnu nervovú sústavu (CNS). Periférnu nervovú sústavu tvoria všetky ostatné nervy, ktoré prepájajú CNS s telom a zmyslovými orgánmi.'
+            },
+            {
+                id: 15,
+                type: 'open',
+                text: 'Čím sa zaoberá teória hier?',
+                sampleAnswer: 'Skúma strategické a racionálne rozhodovanie a vzájomné interakcie medzi aktérmi (ľuďmi, organizáciami, systémami), kde výsledok každého závisí od rozhodnutí ostatných.',
+                explanation: 'Teória hier je matematický nástroj využívaný v ekonómii, informatike aj kognitívnej vede na vysvetlenie a predpovedanie správania v konfliktných alebo kooperačných situáciách.'
+            },
+            {
+                id: 16,
+                type: 'open',
+                text: 'Opíšte hlavnú myšlienku neurónovej doktríny:',
+                sampleAnswer: 'Nervový systém nie je súvislá sieť, ale skladá sa zo samostatných, nezávislých buniek – neurónov.',
+                explanation: 'Neurónová doktrína (Santiago Ramón y Cajal) dokázala, že základnou stavebnou a funkčnou jednotkou nervovej sústavy je samostatný neurón, ktorý komunikuje s ostatnými cez synapsie.'
+            },
+            {
+                id: 17,
+                type: 'multiple',
+                requiredCount: 2,
+                text: 'V spánkovom laloku (Test D):',
+                options: [
+                    { key: 'a', text: 'sa nachádza hipokampus nevyhnutný pre tvorbu spomienok' },
+                    { key: 'b', text: 'sú prijímané informácie z uší a je zabezpečené chápanie reči' },
+                    { key: 'c', text: 'sa spracúvajú hmatové informácie z tela' },
+                    { key: 'd', text: 'je časť ľudského mozgu, ktorá je zodpovedná za uvažovanie a plánovanie' },
+                    { key: 'e', text: 'sú integrované rozličné typy senzitívnych informácií týkajúcich sa priestorového vnímania a orientácie' }
+                ],
+                correct: ['a', 'b'],
+                explanation: 'Pozor na častú chybu: priestorová orientácia patrí do temenného laloku. V spánkovom laloku sídli sluchové centrum, Wernickeho oblasť (chápanie reči) a hipokampus (pamäť).'
+            },
+            {
+                id: 18,
+                type: 'open',
+                text: 'Vymenujte časti mozgu:',
+                sampleAnswer: 'Čelný lalok, temenný lalok, spánkový lalok, záhlavný lalok, mozoček, predĺžená miecha (mozgový kmeň), medzimozog.',
+                explanation: 'Mozog sa delí na koncový mozog (4 laloky v každej hemisfére), medzimozog, mozgový kmeň (stredný mozog, most, predĺžená miecha) a mozoček.'
+            },
+            {
+                id: 19,
+                type: 'single',
+                text: 'Čo znamená rozhodnutie v kontexte rozhodovacieho procesu?',
+                options: [
+                    { key: 'a', text: 'Začiatok procesu' },
+                    { key: 'b', text: 'Vyvrcholenie procesu' },
+                    { key: 'c', text: 'Neodmysliteľná súčasť procesu' },
+                    { key: 'd', text: 'Sociálny aspekt procesu' }
+                ],
+                correct: ['b'],
+                explanation: 'Samotný akt rozhodnutia je záverečným krokom (vyvrcholením) rozhodovacieho procesu, ktorému predchádza zber informácií a vyhodnocovanie alternatív.'
+            },
+            {
+                id: 20,
+                type: 'single',
+                text: 'Medzi zobrazovacie metódy mozgu NEPATRÍ:',
+                options: [
+                    { key: 'a', text: 'funkčná magnetická rezonancia' },
+                    { key: 'b', text: 'elektrokardiografia' },
+                    { key: 'c', text: 'elektroencefalografia' }
+                ],
+                correct: ['b'],
+                explanation: 'Elektrokardiografia (EKG) slúži na snímanie elektrickej aktivity srdca, nie mozgu. Na mozog sa používa napr. EEG alebo fMRI.'
+            },
+            {
+                id: 21,
+                type: 'open',
+                text: 'V čom spočíva hlavný význam optických ilúzií?',
+                sampleAnswer: 'Ukazujú, ako mozog aktívne interpretuje a dotvára vizuálne informácie na základe skúseností a očakávaní, a odhaľujú princípy ľudského vnímania.',
+                explanation: 'Optické ilúzie nie sú len zábavkou – pre vedcov sú oknom do fungovania mozgu, pretože odhaľujú „skratky“ a heuristiky, ktorými zrakový systém spracúva realitu.'
+            },
+            {
+                id: 22,
+                type: 'single',
+                text: 'Hipokampus a mandľovité teleso (amygdala):',
+                options: [
+                    { key: 'a', text: 'sa zúčastňujú na ukladaní spomienok' },
+                    { key: 'b', text: 'zodpovedajú za zložité duševné funkcie ako rozhodovanie a uvažovanie' },
+                    { key: 'c', text: 'ich súčasťou sú motorické oblasti, ktoré riadia a plánujú pohyby ovládané vôľou' }
+                ],
+                correct: ['a'],
+                explanation: 'Obe štruktúry sú súčasťou limbického systému. Hipokampus je kľúčový pre tvorbu nových dlhodobých spomienok a amygdala im priraďuje emočný význam (napr. strach).'
+            },
+            {
+                id: 23,
+                type: 'open',
+                text: 'Vymenujte aspoň 3 neurotransmitery:',
+                sampleAnswer: 'Dopamín, sérotonín, glutamát, GABA, acetylcholín, noradrenalín, histamín.',
+                explanation: 'Každý neurotransmiter má v mozgu špecifickú úlohu – napr. dopamín súvisí s odmenou a motiváciou, sérotonín s náladou a glutamát je hlavný excitačný (povzbudzujúci) prenášač.'
+            },
+            {
+                id: 24,
+                type: 'single',
+                text: 'Čo NEPATRÍ do hlavných funkcií CNS?',
+                options: [
+                    { key: 'a', text: 'Vedenie signálov' },
+                    { key: 'b', text: 'Spracovanie informácií' },
+                    { key: 'c', text: 'Kontrola tela' },
+                    { key: 'd', text: 'Trávenie' }
+                ],
+                correct: ['d'],
+                explanation: 'Pozor na častú chybu: spracovanie informácií je hlavnou funkciou CNS. Trávenie je funkciou tráviacej sústavy, hoci ho autonómny nervový systém čiastočne reguluje.'
+            },
+            {
+                id: 25,
+                type: 'single',
+                text: 'Predĺžená miecha riadi:',
+                options: [
+                    { key: 'a', text: 'chápanie reči a dešifrovanie jazykových kódovaných správ' },
+                    { key: 'b', text: 'životne dôležité mimovoľné funkcie ako dýchanie a činnosť srdca' },
+                    { key: 'c', text: 'senzitívne informácie týkajúce sa priestorového vnímania' }
+                ],
+                correct: ['b'],
+                explanation: 'Predĺžená miecha je súčasťou mozgového kmeňa a obsahuje centrá pre základné životné funkcie, ako je dýchanie, krvný obeh, prehĺtanie a kašeľ.'
+            },
+            {
+                id: 26,
+                type: 'multiple',
+                requiredCount: 2,
+                text: 'V spánkovom laloku (Test E):',
+                options: [
+                    { key: 'a', text: 'sa nachádza významná jazyková oblasť zodpovedná za porozumenie reči (Wernickeho oblasť)' },
+                    { key: 'b', text: 'sa spracúvajú hmatové informácie z tela' },
+                    { key: 'c', text: 'sa nachádza centrum pamäte, emócií a pocitov' },
+                    { key: 'd', text: 'je oblasť zodpovedajúca za tvorbu cieľov' },
+                    { key: 'e', text: 'je presne opísaný formálny postup na dosiahnutie riešenia (najčastejšie v súvislosti s výpočtom)' }
+                ],
+                correct: ['a', 'c'],
+                explanation: 'Spánkový lalok prepája porozumenie reči (Wernickeho oblasť) s pamäťou a emóciami (hipokampus a amygdala uložené v jeho hĺbke).'
+            },
+            {
+                id: 27,
+                type: 'open',
+                text: 'Na čo slúži svorové teleso (corpus callosum)?',
+                sampleAnswer: 'Prepája pravú a ľavú mozgovú hemisféru a zabezpečuje prenos informácií medzi nimi.',
+                explanation: 'Corpus callosum je najväčší zväzok nervových vlákien v mozgu. Umožňuje obojstrannú komunikáciu a koordináciu medzi oboma hemisférami.'
+            },
+            {
+                id: 28,
+                type: 'single',
+                text: 'Hypofýza:',
+                options: [
+                    { key: 'a', text: 'je súhrn všetkých mentálnych štruktúr a procesov ľudského vedenia a poznávania (od vnímania a správania až po reč a myslenie)' },
+                    { key: 'b', text: 'má na starosti vôľou ovládaný pohyb' },
+                    { key: 'c', text: 'má nadradenú, koordinačnú funkciu voči ostatným endokrinným žľazám' }
+                ],
+                correct: ['c'],
+                explanation: 'Hypofýza (podmozgová žľaza) sa označuje ako „riadiaca žľaza“, pretože produkuje hormóny, ktoré regulujú činnosť takmer všetkých ostatných žliaz s vnútorným vylučovaním.'
+            },
+            {
+                id: 29,
+                type: 'open',
+                text: 'Aké funkcie realizuje centrálna nervová sústava?',
+                sampleAnswer: 'Riadi a koordinuje činnosť celého organizmu, spracúva zmyslové informácie, riadi emócie, myšlienkové procesy a správanie.',
+                explanation: 'CNS (mozog a miecha) je riadiacim centrom tela – prijíma podnety z okolia aj vnútra tela, vyhodnocuje ich a vydáva povely pre svaly a orgány.'
+            },
+            {
+                id: 30,
+                type: 'multiple',
+                requiredCount: 2,
+                text: 'Čo patrí medzi zobrazovacie metódy mozgu?',
+                options: [
+                    { key: 'a', text: 'elektroencefalografia' },
+                    { key: 'b', text: 'posttraumatická kardiografia' },
+                    { key: 'c', text: 'pozitrónová emisná tomografia' }
+                ],
+                correct: ['a', 'c'],
+                explanation: 'EEG (elektroencefalografia) meria elektrickú aktivitu mozgu a PET (pozitrónová emisná tomografia) zobrazuje jeho metabolickú aktivitu. „Posttraumatická kardiografia“ nie je metóda zobrazovania mozgu.'
+            },
+            {
+                id: 31,
+                type: 'open',
+                text: 'Čo znamená „Framing (rámovanie)“?',
+                sampleAnswer: 'Spôsob, akým je informácia podaná alebo formulovaná, ovplyvňuje to, ako ju človek pochopí a ako sa na jej základe rozhodne.',
+                explanation: 'Framing efekt je kognitívne skreslenie. Ľudia reagujú rozdielne na rovnakú informáciu podľa toho, či je podaná ako zisk alebo ako strata (napr. „90 % úspešnosť“ vs. „10 % zlyhanie“).'
+            },
+            {
+                id: 32,
+                type: 'open',
+                text: 'Rozhodovanie ovplyvňuje aj miera istoty/neistoty. Opíšte, čo pod tým rozumiete:',
+                sampleAnswer: 'Pri istote presne poznáme následky našich rozhodnutí. Pri neistote (riziku) nepoznáme presný výsledok ani pravdepodobnosti, preto sa opierame o odhady, heuristiky a znášame riziko.',
+                explanation: 'V reálnom živote väčšinu rozhodnutí robíme v podmienkach rizika alebo neistoty, kde náš mozog musí vážiť možné prínosy oproti neistým stratám.'
+            },
+            {
+                id: 33,
+                type: 'open',
+                text: 'Opíšte tzv. „Väzňovu dilemu“ v rámci teórie hier:',
+                sampleAnswer: 'Dvaja podozriví sú vypočúvaní oddelene. Ak obaja mlčia (spolupracujú), dostanú nízky trest. Ak jeden zradí a druhý mlčí, zradca ide na slobodu a druhý dostane vysoký trest. Ak sa zrady dopustia obaja, dostanú stredný trest.',
+                explanation: 'Väzňova dilema ukazuje paradox, kedy individuálne racionálna voľba (zradiť) vedie k horšiemu výsledku pre oboch hráčov, než keby si dôverovali a spolupracovali.'
+            }
+        ];
+
+        // Stav aplikácie
+        let questions = [];
+        let currentIndex = 0;
+        let isFixMode = false;
+        let fixRound = 0;
+        // userState[index] = { selected: [], text: '', checked: false, isCorrect: null }
+        let userState = [];
+
+        // Inicializácia testu
+        function initQuiz(shuffle = false) {
+            isFixMode = false;
+            fixRound = 0;
+            updateFixModeBadge();
+
+            questions = originalQuestions.map(q => ({ ...q }));
+            if (shuffle) {
+                for (let i = questions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [questions[i], questions[j]] = [questions[j], questions[i]];
+                }
+            }
+            userState = questions.map(() => ({
+                selected: [],
+                text: '',
+                checked: false,
+                isCorrect: null
+            }));
+            currentIndex = 0;
+
+            document.getElementById('results-screen').classList.add('hidden');
+            document.getElementById('quiz-layout').classList.remove('hidden');
+
+            renderNavigator();
+            renderQuestion();
+            updateHeaderStats();
+        }
+
+        function updateFixModeBadge() {
+            const badge = document.getElementById('fix-mode-badge');
+            if (isFixMode) {
+                badge.textContent = `Režim: Fix Your Mistakes (Kolo ${fixRound})`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function getMistakeQuestions() {
+            // Otázka je chyba ak: bola nesprávne zodpovedaná (false), alebo otvorená so zobrazeným vzorom bez sebahodnotenia (checked && null)
+            return questions.filter((q, idx) => {
+                const s = userState[idx];
+                return s.isCorrect === false || (s.checked && s.isCorrect === null);
+            });
+        }
+
+        function startFixMistakes() {
+            const mistakes = getMistakeQuestions();
+            if (mistakes.length === 0) return;
+
+            isFixMode = true;
+            fixRound += 1;
+            updateFixModeBadge();
+
+            questions = mistakes.map(q => ({ ...q }));
+            if (document.getElementById('shuffle-toggle').checked) {
+                for (let i = questions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [questions[i], questions[j]] = [questions[j], questions[i]];
+                }
+            }
+
+            userState = questions.map(() => ({
+                selected: [],
+                text: '',
+                checked: false,
+                isCorrect: null
+            }));
+            currentIndex = 0;
+
+            document.getElementById('results-screen').classList.add('hidden');
+            document.getElementById('quiz-layout').classList.remove('hidden');
+
+            renderNavigator();
+            renderQuestion();
+            updateHeaderStats();
+        }
+
+        // Prepínač zamiešania
+        document.getElementById('shuffle-toggle').addEventListener('change', (e) => {
+            initQuiz(e.target.checked);
+        });
+
+        // Vykreslenie navigátora (štvorčeky)
+        function renderNavigator() {
+            const nav = document.getElementById('question-navigator');
+            nav.innerHTML = '';
+
+            questions.forEach((q, idx) => {
+                const state = userState[idx];
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = idx + 1;
+                btn.onclick = () => {
+                    currentIndex = idx;
+                    renderQuestion();
+                };
+
+                let classes = 'nav-grid-btn h-8 rounded text-xs font-bold flex items-center justify-center border ';
+                if (state.checked) {
+                    if (state.isCorrect === true) {
+                        classes += 'bg-emerald-500 text-white border-emerald-600 ';
+                    } else if (state.isCorrect === false) {
+                        classes += 'bg-rose-500 text-white border-rose-600 ';
+                    } else {
+                        classes += 'bg-amber-400 text-slate-900 border-amber-500 ';
+                    }
+                } else {
+                    classes += 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200 ';
+                }
+
+                if (idx === currentIndex) {
+                    classes += 'ring-2 ring-offset-1 ring-[#00bceb] ';
+                }
+
+                btn.className = classes;
+                nav.appendChild(btn);
+            });
+        }
+
+        // Vykreslenie aktuálnej otázky
+        function renderQuestion() {
+            const q = questions[currentIndex];
+            const state = userState[currentIndex];
+
+            // Hlavička karty
+            document.getElementById('question-counter').textContent = `Otázka ${currentIndex + 1} z ${questions.length}`;
+            document.getElementById('question-text').textContent = q.text;
+
+            const badge = document.getElementById('question-type-badge');
+            const hint = document.getElementById('question-hint');
+            if (q.type === 'single') {
+                badge.textContent = 'Jedna správna odpoveď';
+                badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800';
+                hint.classList.add('hidden');
+            } else if (q.type === 'multiple') {
+                badge.textContent = 'Viac správnych odpovedí';
+                badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800';
+                hint.textContent = `(Vyberte ${q.requiredCount} správne odpovede)`;
+                hint.classList.remove('hidden');
+            } else {
+                badge.textContent = 'Otvorená otázka';
+                badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800';
+                hint.textContent = 'Napíšte svoju odpoveď a kliknite na „OK / Skontrolovať“ pre zobrazenie vzoru a teórie.';
+                hint.classList.remove('hidden');
+            }
+
+            // Status pill
+            const statusPill = document.getElementById('question-status-pill');
+            if (!state.checked) {
+                statusPill.textContent = 'Nezodpovedané';
+                statusPill.className = 'text-xs font-medium text-slate-500';
+            } else if (state.isCorrect === true) {
+                statusPill.textContent = '✓ Správne';
+                statusPill.className = 'text-xs font-bold text-emerald-600';
+            } else if (state.isCorrect === false) {
+                statusPill.textContent = '✕ Nesprávne';
+                statusPill.className = 'text-xs font-bold text-rose-600';
+            } else {
+                statusPill.textContent = 'Čaká na sebahodnotenie';
+                statusPill.className = 'text-xs font-bold text-amber-600';
+            }
+
+            // Skryť validačné upozornenie
+            document.getElementById('validation-msg').classList.add('hidden');
+
+            // Vykreslenie interakčnej oblasti
+            const area = document.getElementById('interaction-area');
+            area.innerHTML = '';
+
+            if (q.type === 'single' || q.type === 'multiple') {
+                const inputType = q.type === 'single' ? 'radio' : 'checkbox';
+                q.options.forEach(opt => {
+                    const isSelected = state.selected.includes(opt.key);
+                    const isCorrectOpt = q.correct.includes(opt.key);
+
+                    const label = document.createElement('label');
+                    let borderClass = 'border-slate-300 bg-white';
+                    let textClass = 'text-slate-800';
+
+                    if (state.checked) {
+                        if (isCorrectOpt) {
+                            borderClass = 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500';
+                            textClass = 'text-emerald-950 font-medium';
+                        } else if (isSelected && !isCorrectOpt) {
+                            borderClass = 'border-rose-500 bg-rose-50 ring-1 ring-rose-500';
+                            textClass = 'text-rose-950';
+                        } else {
+                            borderClass = 'border-slate-200 bg-slate-50 opacity-75';
+                        }
+                    } else if (isSelected) {
+                        borderClass = 'border-[#00bceb] bg-[#f0fbfe] ring-1 ring-[#00bceb]';
+                    }
+
+                    label.className = `option-card flex items-start space-x-3 p-4 rounded-xl border-2 cursor-pointer ${borderClass} ${state.checked ? 'disabled cursor-default' : ''}`;
+
+                    const input = document.createElement('input');
+                    input.type = inputType;
+                    input.name = `q-${currentIndex}`;
+                    input.value = opt.key;
+                    input.checked = isSelected;
+                    input.disabled = state.checked;
+                    input.className = 'mt-1 w-4 h-4 accent-[#0b2239] flex-shrink-0';
+                    input.onchange = () => handleOptionChange(opt.key, inputType);
+
+                    const textWrap = document.createElement('div');
+                    textWrap.className = `flex-1 text-sm sm:text-base leading-snug ${textClass}`;
+                    textWrap.innerHTML = `<span class="font-bold mr-1.5 uppercase">${opt.key})</span> ${opt.text}`;
+
+                    label.appendChild(input);
+                    label.appendChild(textWrap);
+
+                    // Značka správnosti po kontrole
+                    if (state.checked) {
+                        const marker = document.createElement('span');
+                        if (isCorrectOpt) {
+                            marker.className = 'text-emerald-600 font-bold text-sm flex-shrink-0 ml-2';
+                            marker.textContent = '✓';
+                        } else if (isSelected && !isCorrectOpt) {
+                            marker.className = 'text-rose-600 font-bold text-sm flex-shrink-0 ml-2';
+                            marker.textContent = '✕';
+                        }
+                        label.appendChild(marker);
+                    }
+
+                    area.appendChild(label);
+                });
+            } else {
+                // Otvorená otázka
+                const textarea = document.createElement('textarea');
+                textarea.rows = 4;
+                textarea.placeholder = 'Sem napíšte svoju odpoveď...';
+                textarea.value = state.text;
+                textarea.disabled = state.checked;
+                textarea.className = 'w-full p-4 rounded-xl border-2 border-slate-300 focus:border-[#00bceb] focus:ring-2 focus:ring-[#00bceb]/20 focus:outline-none text-sm sm:text-base transition resize-y disabled:bg-slate-50 disabled:text-slate-600';
+                textarea.oninput = (e) => {
+                    userState[currentIndex].text = e.target.value;
+                };
+                area.appendChild(textarea);
+            }
+
+            // Vykreslenie feedback boxu
+            renderFeedbackBox(q, state);
+
+            // Tlačidlá navigácie
+            document.getElementById('btn-prev').disabled = currentIndex === 0;
+            const btnCheck = document.getElementById('btn-check');
+            const btnNext = document.getElementById('btn-next');
+
+            if (state.checked) {
+                btnCheck.classList.add('hidden');
+                btnNext.classList.remove('hidden');
+                btnNext.textContent = currentIndex === questions.length - 1 ? 'Zobraziť výsledky →' : 'Ďalšia otázka →';
+            } else {
+                btnCheck.classList.remove('hidden');
+                btnNext.classList.add('hidden');
+            }
+
+            // Progress bar
+            const pct = ((currentIndex + 1) / questions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+
+            renderNavigator();
+        }
+
+        function handleOptionChange(key, inputType) {
+            const state = userState[currentIndex];
+            if (state.checked) return;
+
+            if (inputType === 'radio') {
+                state.selected = [key];
+            } else {
+                if (state.selected.includes(key)) {
+                    state.selected = state.selected.filter(k => k !== key);
+                } else {
+                    state.selected.push(key);
+                }
+            }
+            document.getElementById('validation-msg').classList.add('hidden');
+            renderQuestion();
+        }
+
+        function checkCurrentAnswer() {
+            const q = questions[currentIndex];
+            const state = userState[currentIndex];
+            const valMsg = document.getElementById('validation-msg');
+            const valText = document.getElementById('validation-text');
+
+            if (q.type === 'single') {
+                if (state.selected.length === 0) {
+                    valText.textContent = 'Prosím, vyberte jednu odpoveď pred kliknutím na kontrolu.';
+                    valMsg.classList.remove('hidden');
+                    return;
+                }
+                state.checked = true;
+                state.isCorrect = state.selected[0] === q.correct[0];
+            } else if (q.type === 'multiple') {
+                if (state.selected.length === 0) {
+                    valText.textContent = `Prosím, vyberte ${q.requiredCount} správne odpovede.`;
+                    valMsg.classList.remove('hidden');
+                    return;
+                }
+                state.checked = true;
+                const sortedSel = [...state.selected].sort();
+                const sortedCor = [...q.correct].sort();
+                state.isCorrect = JSON.stringify(sortedSel) === JSON.stringify(sortedCor);
+            } else {
+                // Otvorená otázka – zobrazíme vzor a necháme sebahodnotenie
+                state.checked = true;
+                state.isCorrect = null;
+            }
+
+            valMsg.classList.add('hidden');
+            updateHeaderStats();
+            renderQuestion();
+        }
+
+        function evaluateOpenQuestion(isCorrect) {
+            userState[currentIndex].isCorrect = isCorrect;
+            updateHeaderStats();
+            renderQuestion();
+        }
+
+        function renderFeedbackBox(q, state) {
+            const box = document.getElementById('feedback-box');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const explanation = document.getElementById('feedback-explanation');
+            const sampleContainer = document.getElementById('open-sample-container');
+            const sampleText = document.getElementById('open-sample-text');
+            const selfEval = document.getElementById('self-eval-actions');
+
+            if (!state.checked) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            box.classList.remove('hidden');
+            explanation.textContent = q.explanation;
+
+            if (q.type === 'open') {
+                sampleContainer.classList.remove('hidden');
+                sampleText.textContent = q.sampleAnswer;
+                selfEval.classList.remove('hidden');
+
+                if (state.isCorrect === true) {
+                    box.className = 'mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 animate-fade-in';
+                    icon.innerHTML = `<svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                    title.textContent = 'Vyhodnotené ako správne!';
+                    title.className = 'font-bold text-base mb-1 text-emerald-800';
+                } else if (state.isCorrect === false) {
+                    box.className = 'mt-6 rounded-xl border border-rose-200 bg-rose-50 p-5 animate-fade-in';
+                    icon.innerHTML = `<svg class="w-6 h-6 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                    title.textContent = 'Označené na zopakovanie';
+                    title.className = 'font-bold text-base mb-1 text-rose-800';
+                } else {
+                    box.className = 'mt-6 rounded-xl border border-cyan-200 bg-cyan-50 p-5 animate-fade-in';
+                    icon.innerHTML = `<svg class="w-6 h-6 text-[#0096bc]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                    title.textContent = 'Porovnajte svoju odpoveď so vzorom';
+                    title.className = 'font-bold text-base mb-1 text-[#0b2239]';
+                }
+            } else {
+                sampleContainer.classList.add('hidden');
+                selfEval.classList.add('hidden');
+
+                if (state.isCorrect) {
+                    box.className = 'mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 animate-fade-in';
+                    icon.innerHTML = `<svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                    title.textContent = 'Správna odpoveď!';
+                    title.className = 'font-bold text-base mb-1 text-emerald-800';
+                } else {
+                    box.className = 'mt-6 rounded-xl border border-rose-200 bg-rose-50 p-5 animate-fade-in';
+                    icon.innerHTML = `<svg class="w-6 h-6 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                    const correctLabels = q.correct.map(k => k.toUpperCase()).join(', ');
+                    title.textContent = `Nesprávna odpoveď (Správna možnosť: ${correctLabels})`;
+                    title.className = 'font-bold text-base mb-1 text-rose-800';
+                }
+            }
+        }
+
+        function navigateQuestion(direction) {
+            const newIdx = currentIndex + direction;
+            if (newIdx >= 0 && newIdx < questions.length) {
+                currentIndex = newIdx;
+                renderQuestion();
+            }
+        }
+
+        function handleNextClick() {
+            if (currentIndex === questions.length - 1) {
+                showResults();
+            } else {
+                navigateQuestion(1);
+            }
+        }
+
+        function updateHeaderStats() {
+            const correctCount = userState.filter(s => s.isCorrect === true).length;
+            const answeredCount = userState.filter(s => s.checked).length;
+            document.getElementById('header-score').textContent = `${correctCount} / ${questions.length}`;
+            document.getElementById('nav-progress-text').textContent = `${answeredCount}/${questions.length}`;
+        }
+
+        function showResults() {
+            document.getElementById('quiz-layout').classList.add('hidden');
+            document.getElementById('results-screen').classList.remove('hidden');
+
+            const correctCount = userState.filter(s => s.isCorrect === true).length;
+            const incorrectCount = userState.filter(s => s.isCorrect === false).length;
+            const ungradedOpenCount = userState.filter((s, idx) => questions[idx].type === 'open' && s.checked && s.isCorrect === null).length;
+            const percent = Math.round((correctCount / questions.length) * 100);
+
+            document.getElementById('res-score').textContent = `${correctCount} / ${questions.length}`;
+            document.getElementById('res-percent').textContent = `${percent}%`;
+            document.getElementById('res-correct-count').textContent = `✓ ${correctCount}`;
+            document.getElementById('res-incorrect-count').textContent = `✕ ${incorrectCount}`;
+            document.getElementById('res-ungraded-count').textContent = `? ${ungradedOpenCount}`;
+
+            const statusEl = document.getElementById('res-status');
+            const verdictEl = document.getElementById('results-verdict');
+
+            // Dobrovoľné tlačidlo pre Fix Your Mistakes
+            const mistakes = getMistakeQuestions();
+            const fixBtn = document.getElementById('btn-fix-mistakes');
+            const perfectBanner = document.getElementById('perfect-banner');
+
+            if (mistakes.length > 0) {
+                fixBtn.textContent = `Opraviť chyby (Fix Your Mistakes) – ${mistakes.length} otázok`;
+                fixBtn.classList.remove('hidden');
+                perfectBanner.classList.add('hidden');
+            } else {
+                fixBtn.classList.add('hidden');
+                if (correctCount === questions.length) {
+                    perfectBanner.classList.remove('hidden');
+                } else {
+                    perfectBanner.classList.add('hidden');
+                }
+            }
+
+            if (percent >= 80) {
+                statusEl.textContent = 'ÚSPEŠNÝ (PASS)';
+                statusEl.className = 'text-lg sm:text-xl font-bold text-emerald-600 mt-1';
+                verdictEl.textContent = 'Výborná práca! Máš výborný prehľad o kognitívnych vedách a si pripravený na skúšku.';
+            } else if (percent >= 60) {
+                statusEl.textContent = 'DOBRÝ ZÁKLAD';
+                statusEl.className = 'text-lg sm:text-xl font-bold text-amber-600 mt-1';
+                verdictEl.textContent = 'Slušný výsledok, ale odporúčame si prejsť červeno označené otázky a zopakovať teóriu.';
+            } else {
+                statusEl.textContent = 'POTREBNÉ OPAKOVANIE';
+                statusEl.className = 'text-lg sm:text-xl font-bold text-rose-600 mt-1';
+                verdictEl.textContent = 'Nevadí, presne na to tento simulátor slúži. Prejdi si otázky ešte raz a zameraj sa na vysvetlenia.';
+            }
+
+            // Prehľad všetkých otázok
+            const list = document.getElementById('results-summary-list');
+            list.innerHTML = '';
+            questions.forEach((q, idx) => {
+                const s = userState[idx];
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white transition cursor-pointer';
+                item.onclick = () => {
+                    currentIndex = idx;
+                    returnToQuiz();
+                };
+
+                let badgeHtml = '<span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-600">Nezodpovedané</span>';
+                if (s.isCorrect === true) {
+                    badgeHtml = '<span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Správne</span>';
+                } else if (s.isCorrect === false) {
+                    badgeHtml = '<span class="text-xs font-semibold px-2 py-0.5 rounded bg-rose-100 text-rose-800">Nesprávne</span>';
+                } else if (s.checked) {
+                    badgeHtml = '<span class="text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">Zobrazený vzor</span>';
+                }
+
+                item.innerHTML = `
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <span class="font-bold text-xs text-slate-500 w-6 flex-shrink-0">#${idx + 1}</span>
+                        <p class="text-sm text-slate-800 truncate">${q.text}</p>
+                    </div>
+                    <div class="flex-shrink-0">${badgeHtml}</div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function returnToQuiz() {
+            document.getElementById('results-screen').classList.add('hidden');
+            document.getElementById('quiz-layout').classList.remove('hidden');
+            renderQuestion();
+        }
+
+        function restartQuiz(forceShuffle = null) {
+            const shuffleToggle = document.getElementById('shuffle-toggle');
+            const shouldShuffle = forceShuffle !== null ? forceShuffle : shuffleToggle.checked;
+            shuffleToggle.checked = shouldShuffle;
+            initQuiz(shouldShuffle);
+        }
+
+        // Štart aplikácie
+        window.onload = function () {
+            initQuiz(false);
+        };
+    </script>
+</body>
+</html>
